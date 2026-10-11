@@ -1,0 +1,40 @@
+```
+# ==============================================================================
+# ENGR 501: Multi-Class Brain Tumor MRI Classification
+# Python Dependencies Requirements File
+# ==============================================================================
+
+# Core Deep Learning Framework (PyTorch)
+torch
+torchvision
+
+# Scientific Computing & Data Processing
+numpy
+pandas
+scipy
+
+# Computer Vision & Image Preprocessing
+Pillow
+opencv-python
+
+# Machine Learning & Evaluation Metrics
+scikit-learn
+
+# Data Visualization
+matplotlib
+seaborn
+
+# Dataset Splitting & Progress Utilities
+split-folders
+tqdm
+
+# Model Interpretability (Grad-CAM Heatmaps)
+grad-cam
+
+# Development & Interactive Notebooks
+google colab
+
+# GUI Interface
+streamlit
+
+```
