@@ -9,7 +9,7 @@ An automated deep learning pipeline developed for **ENGR 501** at the University
 ### 1\. Environment Setup
 
 ```
-git clone YOUR_GITHUB_REPO_URL
+git clone https://github.com/moorebis1/brain_mri_classification.git
 cd engr501-brain-mri-classification
 
 conda create -n engr501 python=3.10 -y
