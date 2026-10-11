@@ -1,4 +1,4 @@
-# Brain MRI Tumor Classification
+# A Convolutional Neural Network for the Classification of 4 types of Brain Tumors.
 
 An automated deep learning pipeline developed for **ENGR 501** at the University of British Columbia (UBC). This project uses transfer learning with **ResNet-18** to classify brain MRI scans into 4 categories: **Glioma**, **Meningioma**, **Pituitary**, and **No Tumor**.
 
