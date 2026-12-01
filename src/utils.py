@@ -56,3 +56,48 @@ class GradCAM:
             
         return heatmap
 
+def plot_training_curves(train_losses, val_losses, train_accs, val_accs, save_path="figures/accuracy_loss_curves.png"):
+
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    epochs = range(1, len(train_losses) + 1)
+    
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+    
+    # Loss curves
+    ax1.plot(epochs, train_losses, 'b-o', label='Training Loss')
+    ax1.plot(epochs, val_losses, 'r-s', label='Validation Loss')
+    ax1.set_title('Training vs. Validation Loss')
+    ax1.set_xlabel('Epochs')
+    ax1.set_ylabel('Cross-Entropy Loss')
+    ax1.legend()
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    
+    # Accuracy curves
+    ax2.plot(epochs, train_accs, 'b-o', label='Training Accuracy')
+    ax2.plot(epochs, val_accs, 'r-s', label='Validation Accuracy')
+    ax2.set_title('Training vs. Validation Accuracy')
+    ax2.set_xlabel('Epochs')
+    ax2.set_ylabel('Accuracy (%)')
+    ax2.legend()
+    ax2.grid(True, linestyle='--', alpha=0.6)
+    
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300)
+    plt.close()
+    print(f"[Saved] Training curves saved to: {save_path}")
+
+def plot_confusion_matrix(y_true, y_pred, class_names, save_path="figures/confusion_matrix.png"):
+
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    cm = confusion_matrix(y_true, y_pred, normalize='true')
+    
+    plt.figure(figsize=(8, 6))
+    sns.heatmap(cm, annot=True, fmt='.2%', cmap='Blues',
+                xticklabels=class_names, yticklabels=class_names)
+    plt.title('Normalized Confusion Matrix (Test Set)')
+    plt.xlabel('Predicted Class')
+    plt.ylabel('True Diagnostic Class')
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300)
+    plt.close()
+    print(f"[Saved] Confusion matrix saved to: {save_path}")
