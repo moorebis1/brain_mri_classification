@@ -46,8 +46,8 @@ python src/evaluate.py --model_path models/best_model.pth
 
 * **Classes (4):** `glioma`, `meningioma`, `pituitary`, `notumor`
 * **Model Backbone:** ResNet-18 (Pre-trained on ImageNet)
-* **Classifier Head:** `Dropout(p=0.3) -&gt; Linear(512, 4)`
-* **Loss &amp; Optimizer:** Cross-Entropy Loss + Adam (`lr=0.001`)
+* **Classifier Head:** `Dropout(p=0.3) & Linear(512, 4)`
+* **Loss and Optimizer:** Cross-Entropy Loss + Adam (`lr=0.001`)
 * **Target Performance:** \~96.5% Test Accuracy
 
 ---
