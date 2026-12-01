@@ -6,10 +6,10 @@ from PIL import Image
 
 def get_transforms():
 
-    train_transform = transforms.Compose([
-        transforms.Resize((224,224)),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.RandomRotation(degrees=15),
+    train_transform = transforms.Compose([                      #ResNet18 expects uniform 224x224 RGB inputs normalized with ImageNet parameters.
+        transforms.Resize((224,224)),                           #Standard Spacial Resolution
+        transforms.RandomHorizontalFlip(p=0.5),                 #Brain Symmetry holds true agross hemispheres of the brain
+        transforms.RandomRotation(degrees=15),                  #Rotations to capture most accurate details.
         transforms.ColorJitter(brightness=0.1, contrast=0.1),
         transforms.ToTensor(),
         transforms.Normalize(
@@ -18,7 +18,7 @@ def get_transforms():
             )
     ])
 
-    val_test_transform = transforms.Compose([
+    val_test_transform = transforms.Compose([           #Resizes and Normalizes only. No image transforms
         transforms.Resize((224,224)),
         transforms.ToTensor(),
         transforms.Normalize(
@@ -29,7 +29,7 @@ def get_transforms():
 
     return train_transform, val_test_transform
 
-class BrainMRIDataset(Dataset):
+class BrainMRIDataset(Dataset):             #Dataset class to load MRI images from subdirectories
 
     def __init__(self, root_dir, transform=None):
         self.root_dir = root_dir
@@ -37,7 +37,7 @@ class BrainMRIDataset(Dataset):
         self.image_paths = []
         self.labels = []
 
-        self.class_to_idx = {
+        self.class_to_idx = {           #Diagnostic class mapping to match Kaggle directory names
             'glioma': 0,
             'meningioma': 1,
             'notumor': 2,
@@ -46,7 +46,7 @@ class BrainMRIDataset(Dataset):
 
         self._load_dataset()
 
-    def _load_dataset(self):
+    def _load_dataset(self):            #Loops through subdirectories to assign numerical labels
         for class_name, idx in self.class_to_idx.items():
             class_dir = os.path.join(self.root_dir, class_name)
             if os.path.isdir(class_dir):
