@@ -39,3 +39,34 @@ class BrainMRIDataset(Dataset):
 
     def _load_dataset(self):
         for class_name, idx in self.class_to_idx.items():
+            class_dir = os.path.join(self.root_dir, class_name)
+            if os.path.isdir(class_dir):
+                for img_name in os.listdir(class_dir):
+                    if img_name.lower().endswith(('.png','.jpg','.jpeg')):
+                        self.image_paths.append(os.path.join(class_dir, img_name))
+                        self.labels.append(idx)
+
+    def __len__(self):
+        return len(self.image_paths)
+
+    def __getitem__(self, idx):
+        img_path = self.image_paths[idx]
+        image = Image.open(img_path).convert('RGB')
+        label = self.labels[idx]
+
+        if self.transform:
+            image = self.transform(image)
+
+            return image, label
+
+    def create_dataloaders(data_dir, batch_size=32, num_workers=2):
+
+        train_transform, val_test_transform = get_transforms()
+
+        train_dataset = BrainMRIDataset(os.path.join(data_dir,'train'), transform=train_transform)
+        val_dataset = BrainMRIDataset(os.path.join(data_dir,'val'), transform=val_test_transform)
+        test_dataset = BrainMRIDataset(os.path.join(data_dir,'test'), transform=val_test_transform)
+
+        train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=num_workers)
+        val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+        test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
