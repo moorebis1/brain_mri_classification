@@ -72,4 +72,88 @@ def validate(model, dataloader, criterion, device):
 
     return val_loss, val_acc
 
+def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.001, save_dir='models'):
+    """
+    Main training orchestration function.
+    Handles device selection (CUDA GPU vs CPU), DataLoader creation,
+    optimization setup, learning rate scheduling, best checkpoint saving,
+    and automatic plotting of training curves.
+    """
+    os.makedirs(save_dir, exist_ok=True)
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"[Device] Operating on hardware accelerator: {device}")
 
+    # Load DataLoaders
+    train_loader, val_loader, _ = create_dataloaders(data_dir, batch_size=batch_size)
+
+    # Instantiate chosen architecture
+    if model_type.lower() == 'resnet18':
+        model = BrainMRIResNet18(num_classes=4, freeze_backbone=True)
+        print("[Model] Initialized ResNet-18 Transfer Learning Architecture.")
+    else:
+        model = CustomBaselineCNN(num_classes=4)
+        print("[Model] Initialized Custom 4-Block Baseline CNN.")
+
+    model = model.to(device)
+
+    # Define Loss Function & Optimizer
+    # CrossEntropyLoss combines LogSoftmax + NLLLoss internally
+    criterion = nn.CrossEntropyLoss()
+    
+    # Optimize only trainable parameters (in ResNet-18, only classifier head parameters)
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = optim.Adam(trainable_params, lr=lr, weight_decay=1e-4)
+    
+    # Scheduler: Decay LR by 0.5 if val_loss plateaus for 2 consecutive epochs
+    scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2, verbose=True)
+
+    # Metric history arrays for plotting
+    train_losses, val_losses = [], []
+    train_accs, val_accs = [], []
+
+    best_val_loss = float('inf')
+    best_model_path = os.path.join(save_dir, 'best_model.pth')
+
+    print("\n" + "="*50)
+    print(f" Starting Model Training ({epochs} Epochs) ")
+    print("="*50)
+
+    for epoch in range(1, epochs + 1):
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        val_loss, val_acc = validate(model, val_loader, criterion, device)
+
+        # Update scheduler with validation loss
+        scheduler.step(val_loss)
+
+        # Store epoch metrics
+        train_losses.append(train_loss)
+        val_losses.append(val_loss)
+        train_accs.append(train_acc)
+        val_accs.append(val_acc)
+
+        print(f"Epoch [{epoch:02d}/{epochs:02d}] | "
+              f"Train Loss: {train_loss:.4f} - Train Acc: {train_acc:.2f}% | "
+              f"Val Loss: {val_loss:.4f} - Val Acc: {val_acc:.2f}%")
+
+        # Save model checkpoint if validation loss improves
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            torch.save(model.state_dict(), best_model_path)
+            print(f"  --> [Checkpoint Saved] Best model updated with Val Loss: {val_loss:.4f}")
+
+    print("\n[Finished] Training complete!")
+    print(f"[Best Checkpoint] Model weights stored at: {best_model_path}")
+
+    # Plot and save diagnostic training curves for Section V of the report
+    plot_training_curves(train_losses, val_losses, train_accs, val_accs, save_path="figures/accuracy_loss_curves.png")
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description="Train Brain MRI Scan Classifier")
+    parser.add_argument('--data_dir', type=str, default='./data/processed', help='Path to processed dataset directory')
+    parser.add_argument('--model_type', type=str, default='resnet18', choices=['resnet18', 'baseline'], help='Model architecture')
+    parser.add_argument('--epochs', type=int, default=15, help='Number of training epochs')
+    parser.add_argument('--batch_size', type=int, default=32, help='Batch size for training')
+    parser.add_argument('--lr', type=float, default=0.001, help='Initial learning rate')
+    
+    args = parser.parse_args()
+    train_model(args.data_dir, args.model_type, args.epochs, args.batch_size, args.lr)
