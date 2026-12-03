@@ -66,18 +66,47 @@ class BrainMRIDataset(Dataset):             #Dataset class to load MRI images fr
         if self.transform:
             image = self.transform(image)
 
-            return image, label
+        return image, label
 
-    def create_dataloaders(data_dir, batch_size=32, num_workers=2):
 
-        train_transform, val_test_transform = get_transforms()
+def create_dataloaders(data_dir, batch_size=32, num_workers=2):
 
-        train_dataset = BrainMRIDataset(os.path.join(data_dir,'train'), transform=train_transform)
-        val_dataset = BrainMRIDataset(os.path.join(data_dir,'val'), transform=val_test_transform)
-        test_dataset = BrainMRIDataset(os.path.join(data_dir,'test'), transform=val_test_transform)
+    train_transform, val_test_transform = get_transforms()
 
-        train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=num_workers)
-        val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
-        test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+    train_dataset = BrainMRIDataset(
+        os.path.join(data_dir, 'train'),
+        transform=train_transform
+    )
 
-        return train_loader, val_loader, test_loader
+    val_dataset = BrainMRIDataset(
+        os.path.join(data_dir, 'val'),
+        transform=val_test_transform
+    )
+
+    test_dataset = BrainMRIDataset(
+        os.path.join(data_dir, 'test'),
+        transform=val_test_transform
+    )
+
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers
+    )
+
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers
+    )
+
+    test_loader = DataLoader(
+        test_dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers
+    )
+
+    return train_loader, val_loader, test_loader
