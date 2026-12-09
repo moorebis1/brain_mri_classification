@@ -1,18 +1,19 @@
 import os
 import argparse
 import torch
+import numpy as np
 import torch.nn as nn
 from torchvision import transforms
 from PIL import Image
 import matplotlib.pyplot as plt
-from sklearn.metrics import classification_report
+from sklearn.metrics import classification_report, confusion_matrix, fbeta_score
 
 # Import custom modules from our src package
 from dataset import create_dataloaders
 from model import BrainMRIResNet18, CustomBaselineCNN
 from utils import plot_confusion_matrix, GradCAM
 
-def evaluate_model(data_dir, model_path='models/best_model.pth', model_type='resnet18', batch_size=32):
+def evaluate_model(data_dir, model_path='models/best_model.pth', model_type='resnet18', batch_size=32, tumor_threshold=0.2):
     """
     Evaluates trained checkpoint on held-out test dataset (15% split).
     Generates quantitative metric report (Accuracy, Precision, Recall, F1)
@@ -40,6 +41,8 @@ def evaluate_model(data_dir, model_path='models/best_model.pth', model_type='res
     print(f"[Checkpoint Loaded] Successfully loaded model weights from: {model_path}")
 
     class_names = ['glioma', 'meningioma', 'notumor', 'pituitary']
+    notumor_idx = class_names.index('notumor')
+
     y_true = []
     y_pred = []
 
@@ -59,15 +62,34 @@ def evaluate_model(data_dir, model_path='models/best_model.pth', model_type='res
             loss = criterion(outputs, labels)
 
             running_loss += loss.item() * images.size(0)
-            _, preds = torch.max(outputs, 1)
+            probs = torch.softmax(outputs, dim=1)
+
+            for i in range(probs.size(0)):
+                prob_vec = probs[i].cpu().numpy()
+                raw_pred = np.argmax(prob_vec)
+
+                prob_notumor = prob_vec[notumor_idx]
+                prob_tumor = 1.0 - prob_notumor
+
+                if raw_pred == notumor_idx and prob_tumor >= tumor_threshold:
+                    tumor_probs = prob_vec.copy()
+                    tumor_probs[notumor_idx] = -1.0 
+                    adjusted_pred = np.argmax(tumor_probs)
+                else:
+                    adjusted_pred = raw_pred
+
+                y_pred.append(adjusted_pred)
 
             y_true.extend(labels.cpu().numpy())
-            y_pred.extend(preds.cpu().numpy())
             total += labels.size(0)
 
     test_loss = running_loss / total
     print(f"\n[Test Loss] {test_loss:.4f}")
 
+    f2 = fbeta_score(y_true, y_pred, beta=2, average='weighted')
+    print(f"[Clinical Threshold] P(Tumor) >= {tumor_threshold:.2f} forces tumor flag.")
+    print(f"[Clinical Metric] Weighted F2-Score: {f2:.4f}")
+    
     # Scikit-Learn Classification Report (Precision, Recall, F1-Score per class)
     print("\nClassification Report (Test Set):")
     report = classification_report(y_true, y_pred, target_names=class_names, digits=4)
