@@ -97,7 +97,7 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
     model = model.to(device)
 
     # Define Loss Function & Optimizer
-    classes = train_loader.dataset.classes
+    classes = getattr(train_loader.dataset, 'classes', ['glioma', 'meningioma', 'notumor', 'pituitary'])
     weights = torch.ones(len(classes), dtype=torch.float).to(device)
     for i, cls_name in enumerate(classes):
         if cls_name.lower() == 'notumor':
