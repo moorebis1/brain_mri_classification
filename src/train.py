@@ -123,7 +123,7 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
         optimizer = optim.Adam(trainable_params, lr=lr, weight_decay=1e-4)
     
     # Scheduler: Decay LR by 0.5 if val_loss plateaus for 2 consecutive epochs
-    scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2, verbose=True)
+    scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2)
 
     # Metric history arrays for plotting
     train_losses, val_losses = [], []
