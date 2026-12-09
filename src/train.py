@@ -88,21 +88,39 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
 
     # Instantiate chosen architecture
     if model_type.lower() == 'resnet18':
-        model = BrainMRIResNet18(num_classes=4, freeze_backbone=True)
+        model = BrainMRIResNet18(num_classes = 4, freeze_backbone = True, fine_tune_layer4 = True)
         print("[Model] Initialized ResNet-18 Transfer Learning Architecture.")
     else:
-        model = CustomBaselineCNN(num_classes=4)
+        model = CustomBaselineCNN(num_classes = 4)
         print("[Model] Initialized Custom 4-Block Baseline CNN.")
 
     model = model.to(device)
 
     # Define Loss Function & Optimizer
+    classes = train_loader.dataset.classes
+    weights = torch.ones(len(classes), dtype=torch.float).to(device)
+    for i, cls_name in enumerate(classes):
+        if cls_name.lower() == 'notumor':
+            weights[i] = 0.4 # lower loss for predicting no tumor (prefers false positives)
+        else:
+            weights[i] = 1.5 # higher loss for missing a tumor
+
+    print(f"[Loss Weights] Applied asymmetric penalty weights: {weights.tolist()}")
+
     # CrossEntropyLoss combines LogSoftmax + NLLLoss internally
-    criterion = nn.CrossEntropyLoss()
-    
+    criterion = nn.CrossEntropyLoss(weight=weights)
+
+    if model_type.lower() == 'resnet18':
+        head_params = list(model.model.fc.parameters())
+        layer4_params = list(model.model.layer4.parameters())
+        optimizer = optim.Adam([
+            {'params': layer4_params, 'lr': lr * 0.1},
+            {'params': head_params, 'lr': lr}
+        ], weight_decay=1e-4)
+    else:
     # Optimize only trainable parameters (in ResNet-18, only classifier head parameters)
-    trainable_params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = optim.Adam(trainable_params, lr=lr, weight_decay=1e-4)
+        trainable_params = [p for p in model.parameters() if p.requires_grad]
+        optimizer = optim.Adam(trainable_params, lr=lr, weight_decay=1e-4)
     
     # Scheduler: Decay LR by 0.5 if val_loss plateaus for 2 consecutive epochs
     scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2, verbose=True)
