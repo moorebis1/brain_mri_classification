@@ -149,6 +149,13 @@ if __name__ == '__main__':
     parser.add_argument('--model_path', type=str, default='models/best_model.pth', help='Path to saved checkpoint')
     parser.add_argument('--model_type', type=str, default='resnet18', choices=['resnet18', 'baseline'], help='Model architecture')
     parser.add_argument('--batch_size', type=int, default=32, help='Batch size for evaluation')
+    parser.add_argument('--tumor_threshold', type=float, default=0.20, help='Probability threshold to flag a tumor')
     
     args = parser.parse_args()
-    evaluate_model(args.data_dir, args.model_path, args.model_type, args.batch_size)
+    evaluate_model(
+        data_dir=args.data_dir, 
+        model_path=args.model_path, 
+        model_type=args.model_type, 
+        batch_size=args.batch_size,
+        tumor_threshold=args.tumor_threshold
+        )
