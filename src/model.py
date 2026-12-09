@@ -6,20 +6,23 @@ from torchvision.models import resnet18, ResNet18_Weights
 
 class BrainMRIResNet18(nn.Module):
 
-    def __init__(self, num_classes=4, freeze_backbone=True):
+    def __init__(self, num_classes = 4, freeze_backbone = True, fine_tune_layer4 = True):
         super(BrainMRIResNet18, self).__init__()
 
         # Load pre-trained weights from torchvision
         self.model = resnet18(weights=ResNet18_Weights.DEFAULT)
-
+  
         if freeze_backbone:
             # Freezes convolutional layers so backprop only updates class head
             for param in self.model.parameters():
                 param.requires_grad = False
 
+            if fine_tune_layer4:
+                for param in self.model.layer4.parameters():
+                    param.requires_grad = True
+
         # ResNet-18 default layer has 512 input features
         in_features = self.model.fc.in_features
-
         self.model.fc = nn.Sequential(
             nn.Dropout(p=0.3),
             nn.Linear(in_features, num_classes)
