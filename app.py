@@ -126,6 +126,7 @@ with gr.Blocks(title="Brain MRI Classifier - Decision Support System", theme=gr.
         Upload a brain MRI scan and adjust the clinical decision threshold to analyze model diagnostic predictions in real time.
         """
     )
+with gr.Blocks(title="Brain MRI Classifier - Decision Support System", theme=gr.themes.Soft()) as demo:
 
     gr.Markdown(
         """
