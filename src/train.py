@@ -102,8 +102,8 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
 
     # Define Loss Function & Optimizer
     # CrossEntropyLoss combines LogSoftmax + NLLLoss internally
-    criterion = nn.CrossEntropyLoss()
-    print("[Loss Function] Using standard CrossEntropyLoss for unskewed multi-class probability.")
+    criterion = nn.CrossEntropyLoss(label_smoothing=0.1) 
+    print("[Loss Function] Initialized CrossEntropyLoss with Label Smoothing (epsilon = 0.1).")
     
     if model_type.lower() == 'resnet18':
         head_params = list(model.model.fc.parameters())
