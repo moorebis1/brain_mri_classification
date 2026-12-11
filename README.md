@@ -86,7 +86,7 @@ The notebook is partitioned into **Four modular code blocks** to allow for each 
 
 ---
 
-## 📊 Dataset & Data Pipeline
+## Dataset & Data Pipeline
 
 This project utilizes the Kaggle Brain Tumor MRI Benchmark Dataset, comprising 7,023 T1-weighted MRI slice images formatted across 4 sub-directories.
 
@@ -108,7 +108,7 @@ data/processed/
 
 ---
 
-## 🏗️ Model Architecture & Calibration
+## Model Architecture & Calibration
 
 ```text
 Input MRI Image (224 × 224 × 3)
@@ -139,7 +139,7 @@ Input MRI Image (224 × 224 × 3)
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 brain_mri_classification/
@@ -170,7 +170,7 @@ brain_mri_classification/
 
 ---
 
-## 🎓 Course Deliverables (ENGR 501)
+## Course Deliverables (ENGR 501)
 
 This repository fulfills the project requirements for **ENGR 501** at UBC:
 1. **GitHub Repository:** Production-ready code, complete README documentation, and reproducible scripts.
