@@ -35,4 +35,4 @@ grad-cam #>=1.4.8
 #google colab
 
 # GUI Interface
-streamlit #>=1.25.0
+gradio
