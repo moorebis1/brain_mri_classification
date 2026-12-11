@@ -46,7 +46,7 @@ The notebook is partitioned into **Four modular code blocks** to allow for each 
 
 ```python
 # Cell 1: Environment & Repository Initialization
-!git clone <your-github-repo-url>
+!git clone https://github.com/moorebis1/brain_mri_classification
 %cd brain_mri_classification
 !git pull origin main
 ```
