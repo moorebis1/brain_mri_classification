@@ -85,35 +85,32 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
 
     # Load DataLoaders
     train_loader, val_loader, _ = create_dataloaders(data_dir, batch_size=batch_size)
+    classes = getattr(train_loader.dataset, 'classes', ['glioma', 'meningioma', 'notumor', 'pituitary'])
+    print(f"[Classes] Identified target catagories: {classes}")
 
-    # Instantiate chosen architecture
+    # Instantiate chosen architecture (unfreeze layer 3 and 4)
     if model_type.lower() == 'resnet18':
-        model = BrainMRIResNet18(num_classes = 4, freeze_backbone = True, fine_tune_layer4 = True)
+        model = BrainMRIResNet18(num_classes = len(classes), freeze_backbone = True, fine_tune_layer4 = True)
+        for param in model.model.layer3.parameters():
+            param.requires_grad = True
         print("[Model] Initialized ResNet-18 Transfer Learning Architecture.")
     else:
-        model = CustomBaselineCNN(num_classes = 4)
+        model = CustomBaselineCNN(num_classes = len(classes))
         print("[Model] Initialized Custom 4-Block Baseline CNN.")
 
     model = model.to(device)
 
     # Define Loss Function & Optimizer
-    classes = getattr(train_loader.dataset, 'classes', ['glioma', 'meningioma', 'notumor', 'pituitary'])
-    weights = torch.ones(len(classes), dtype=torch.float).to(device)
-    for i, cls_name in enumerate(classes):
-        if cls_name.lower() == 'notumor':
-            weights[i] = 0.4 # lower loss for predicting no tumor (prefers false positives)
-        else:
-            weights[i] = 1.5 # higher loss for missing a tumor
-
-    print(f"[Loss Weights] Applied asymmetric penalty weights: {weights.tolist()}")
-
     # CrossEntropyLoss combines LogSoftmax + NLLLoss internally
-    criterion = nn.CrossEntropyLoss(weight=weights)
-
+    criterion = nn.CrossEntropyLoss()
+    print("[Loss Function] Using standard CrossEntropyLoss for unskewed multi-class probability.")
+    
     if model_type.lower() == 'resnet18':
         head_params = list(model.model.fc.parameters())
         layer4_params = list(model.model.layer4.parameters())
+        layer3_params = list(model.model.layer3.parameters())
         optimizer = optim.Adam([
+            {'params': layer3_params, 'lr': lr * 0.01},
             {'params': layer4_params, 'lr': lr * 0.1},
             {'params': head_params, 'lr': lr}
         ], weight_decay=1e-4)
@@ -125,16 +122,16 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
     # Scheduler: Decay LR by 0.5 if val_loss plateaus for 2 consecutive epochs
     scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2)
 
-    # Metric history arrays for plotting
-    train_losses, val_losses = [], []
-    train_accs, val_accs = [], []
-
     best_val_loss = float('inf')
     best_model_path = os.path.join(save_dir, 'best_model.pth')
 
     print("\n" + "="*50)
     print(f" Starting Model Training ({epochs} Epochs) ")
     print("="*50)
+
+    # Metric history arrays for plotting
+    train_losses, val_losses = [], []
+    train_accs, val_accs = [], []
 
     for epoch in range(1, epochs + 1):
         train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
@@ -163,13 +160,14 @@ def train_model(data_dir, model_type='resnet18', epochs=15, batch_size=32, lr=0.
     print(f"[Best Checkpoint] Model weights stored at: {best_model_path}")
 
     # Plot and save diagnostic training curves for Section V of the report
+    os.makedirs("figures", exist_ok=True)
     plot_training_curves(train_losses, val_losses, train_accs, val_accs, save_path="figures/accuracy_loss_curves.png")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Train Brain MRI Scan Classifier")
     parser.add_argument('--data_dir', type=str, default='./data/processed', help='Path to processed dataset directory')
     parser.add_argument('--model_type', type=str, default='resnet18', choices=['resnet18', 'baseline'], help='Model architecture')
-    parser.add_argument('--epochs', type=int, default=15, help='Number of training epochs')
+    parser.add_argument('--epochs', type=int, default=25, help='Number of training epochs')
     parser.add_argument('--batch_size', type=int, default=32, help='Batch size for training')
     parser.add_argument('--lr', type=float, default=0.001, help='Initial learning rate')
     
