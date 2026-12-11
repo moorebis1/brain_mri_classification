@@ -11,7 +11,7 @@ import gradio as gr
 #Confirm Imports
 base_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(base_dir)
-sys.path.append(os.path.joim(base_dir, 'src'))
+sys.path.append(os.path.join(base_dir, 'src'))
 
 # Import model architecture
 try:
