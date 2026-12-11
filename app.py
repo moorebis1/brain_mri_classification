@@ -126,7 +126,67 @@ with gr.Blocks(title="Brain MRI Classifier - Decision Support System", theme=gr.
         Upload a brain MRI scan and adjust the clinical decision threshold to analyze model diagnostic predictions in real time.
         """
     )
-    
+
+    gr.Markdown(
+        """
+        # Brain MRI Clinical Decision Support System
+        ### Multi-Class Tumor Detection & Decision Threshold Evaluation
+
+        Upload a brain MRI scan and adjust the clinical decision threshold
+        to analyze model diagnostic predictions in real time.
+        """
+    )
+
+    # MRI Scan Requirements Banner
+    gr.HTML(
+        """
+        <div style="
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            border-left: 6px solid #e0a800;
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 12px;
+            color: #664d03;
+        ">
+            <strong>⚠️ REQUIRED MRI SCAN FORMAT</strong>
+            <p style="margin: 6px 0 0 0;">
+                This model requires <strong>T1 Post-Contrast (T1-CE)
+                axial MRI scans.</strong> Please ensure the uploaded
+                image matches this imaging sequence. Predictions from
+                other MRI sequences may be unreliable.
+            </p>
+        </div>
+        """
+    )
+
+    # Research Disclaimer Banner
+    gr.HTML(
+        """
+        <div style="
+            background-color: #e7f3ff;
+            border: 1px solid #9ecbfa;
+            border-left: 6px solid #2878c7;
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+            color: #174a75;
+        ">
+            <strong>ℹ️ EXPERIMENTAL RESEARCH TOOL</strong>
+            <p style="margin: 6px 0 0 0;">
+                This system is an experimental machine learning
+                research project intended for educational and research
+                purposes only. It is not a clinically validated
+                diagnostic device and must not be used as a substitute
+                for professional medical advice, diagnosis, or
+                radiological interpretation. All predictions should
+                be independently evaluated by a qualified healthcare
+                professional.
+            </p>
+        </div>
+        """
+    )
+       
     with gr.Row():
         with gr.Column(scale=1):
             input_image = gr.Image(type="pil", label="Upload Brain MRI Scan")
