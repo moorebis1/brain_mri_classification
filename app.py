@@ -34,3 +34,89 @@ def load_trained_model():
 
     if os.path.exists(weights_path):
         model.load_state_dict(torch.load(weights_path, map_location=device))
+        print(f"[App] Successfully loaded ResNet-18 weights from '{weights_path}'.")
+    else:
+        print(f"[App Warning] Weight file 'models/best_model.pth' not found. App initialized with default weights.")
+        
+    model.to(device)
+    model.eval()
+    return model, device
+
+model, device = load_trained_model()
+
+# Standardized Image Preprocessing
+transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+# -----------------------------------------------------------------------------
+# 2. Prediction & Clinical Threshold Logic
+# -----------------------------------------------------------------------------
+def predict_mri(image, threshold=0.20):
+    """
+    Evaluates an input MRI scan against the ResNet-18 model and applies
+    the decision threshold rule P(Tumor) >= threshold to prioritize sensitivity.
+    """
+    if image is None:
+        return {}, "### ⚠️ Please upload a valid brain MRI scan (.png, .jpg, .jpeg) to begin."
+    
+    # Preprocess Image
+    img_rgb = image.convert('RGB')
+    tensor_img = transform(img_rgb).unsqueeze(0).to(device)
+    
+    # Forward Pass
+    with torch.no_grad():
+        outputs = model(tensor_img)
+        probs = F.softmax(outputs, dim=1).squeeze().cpu().numpy()
+        
+    # Class confidence mapping for Gradio Label output
+    confidences = {class_names[i].capitalize(): float(probs[i]) for i in range(len(class_names))}
+    
+    # Calculate aggregate tumor probability: P(Tumor) = 1 - P(notumor)
+    prob_notumor = float(probs[notumor_idx])
+    prob_tumor = 1.0 - prob_notumor
+    
+    # Highest confidence raw prediction
+    raw_pred_idx = int(np.argmax(probs))
+    
+    # Apply threshold override
+    if raw_pred_idx == notumor_idx and prob_tumor >= threshold:
+        tumor_probs = probs.copy()
+        tumor_probs[notumor_idx] = -1.0
+        final_pred_idx = int(np.argmax(tumor_probs))
+        flagged_override = True
+    else:
+        final_pred_idx = raw_pred_idx
+        flagged_override = False
+        
+    final_class = class_names[final_pred_idx].capitalize()
+    
+    # Build Clinical Markdown Report
+    if final_pred_idx == notumor_idx:
+        banner = (
+            f"### ✅ **Diagnosis: NO TUMOR DETECTED (Healthy Control)**\n\n"
+            f"* **Healthy Confidence:** `{prob_notumor * 100.0:.1f}%`\n"
+            f"* **Calculated P(Tumor):** `{prob_tumor * 100.0:.1f}%` (Below operating threshold of `{threshold * 100.0:.0f}%`)\n"
+            f"* **Clinical Note:** Scan shows normal brain structure without diagnostic indicators of glioma, meningioma, or pituitary lesions."
+        )
+    else:
+        if flagged_override:
+            banner = (
+                f"### ⚠️ **Diagnosis: TUMOR FLAGGED ({final_class.upper()})**\n\n"
+                f"* **Trigger Rule:** `P(Tumor) = {prob_tumor * 100.0:.1f}% >= Threshold ({threshold * 100.0:.0f}%)`\n"
+                f"* **Primary Tumor Suspect:** `{final_class}`\n"
+                f"* **Clinical Action Required:** Flagged under high-sensitivity diagnostic rules (False Negative Prevention). Immediate radiological follow-up recommended."
+            )
+        else:
+            banner = (
+                f"### 🚨 **Diagnosis: TUMOR DETECTED ({final_class.upper()})**\n\n"
+                f"* **Diagnostic Class:** `{final_class}`\n"
+                f"* **Class Confidence:** `{probs[final_pred_idx] * 100.0:.1f}%`\n"
+                f"* **Calculated P(Tumor):** `{prob_tumor * 100.0:.1f}%`\n"
+                f"* **Clinical Note:** Model identified strong visual markers consistent with {final_class} growth."
+            )
+            
+    return confidences, banner        
