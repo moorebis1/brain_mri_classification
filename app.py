@@ -52,9 +52,6 @@ transform = transforms.Compose([
                          std=[0.229, 0.224, 0.225])
 ])
 
-# -----------------------------------------------------------------------------
-# 2. Prediction & Clinical Threshold Logic
-# -----------------------------------------------------------------------------
 def predict_mri(image, threshold=0.20):
     """
     Evaluates an input MRI scan against the ResNet-18 model and applies
@@ -97,7 +94,7 @@ def predict_mri(image, threshold=0.20):
     # Build Clinical Markdown Report
     if final_pred_idx == notumor_idx:
         banner = (
-            f"### ✅ **Diagnosis: NO TUMOR DETECTED (Healthy Control)**\n\n"
+            f"### **Diagnosis: NO TUMOR DETECTED (Healthy Control)**\n\n"
             f"* **Healthy Confidence:** `{prob_notumor * 100.0:.1f}%`\n"
             f"* **Calculated P(Tumor):** `{prob_tumor * 100.0:.1f}%` (Below operating threshold of `{threshold * 100.0:.0f}%`)\n"
             f"* **Clinical Note:** Scan shows normal brain structure without diagnostic indicators of glioma, meningioma, or pituitary lesions."
@@ -105,14 +102,14 @@ def predict_mri(image, threshold=0.20):
     else:
         if flagged_override:
             banner = (
-                f"### ⚠️ **Diagnosis: TUMOR FLAGGED ({final_class.upper()})**\n\n"
+                f"### **Diagnosis: TUMOR FLAGGED ({final_class.upper()})**\n\n"
                 f"* **Trigger Rule:** `P(Tumor) = {prob_tumor * 100.0:.1f}% >= Threshold ({threshold * 100.0:.0f}%)`\n"
                 f"* **Primary Tumor Suspect:** `{final_class}`\n"
                 f"* **Clinical Action Required:** Flagged under high-sensitivity diagnostic rules (False Negative Prevention). Immediate radiological follow-up recommended."
             )
         else:
             banner = (
-                f"### 🚨 **Diagnosis: TUMOR DETECTED ({final_class.upper()})**\n\n"
+                f"### **Diagnosis: TUMOR DETECTED ({final_class.upper()})**\n\n"
                 f"* **Diagnostic Class:** `{final_class}`\n"
                 f"* **Class Confidence:** `{probs[final_pred_idx] * 100.0:.1f}%`\n"
                 f"* **Calculated P(Tumor):** `{prob_tumor * 100.0:.1f}%`\n"
@@ -120,3 +117,51 @@ def predict_mri(image, threshold=0.20):
             )
             
     return confidences, banner        
+
+with gr.Blocks(title="Brain MRI Classifier - Decision Support System", theme=gr.themes.Soft()) as demo:
+    gr.Markdown(
+        """
+        # Brain MRI Clinical Decision Support System
+        ### Multi-Class Tumor Detection & Decision Threshold Evaluation
+        Upload a brain MRI scan and adjust the clinical decision threshold to analyze model diagnostic predictions in real time.
+        """
+    )
+    
+    with gr.Row():
+        with gr.Column(scale=1):
+            input_image = gr.Image(type="pil", label="Upload Brain MRI Scan")
+            threshold_slider = gr.Slider(
+                minimum=0.05,
+                maximum=0.50,
+                value=0.20,
+                step=0.05,
+                label="Tumor Decision Threshold (P_tumor)",
+                info="Lowering threshold increases sensitivity to prevent missing tumors (False Negatives)."
+            )
+            submit_btn = gr.Button("🔍 Analyze MRI Scan", variant="primary")
+            
+        with gr.Column(scale=1):
+            class_labels = gr.Label(num_top_classes=4, label="Class Probabilities")
+            result_markdown = gr.Markdown(label="Clinical Diagnosis & Status")
+            
+    # Connect trigger actions
+    submit_btn.click(
+        fn=predict_mri,
+        inputs=[input_image, threshold_slider],
+        outputs=[class_labels, result_markdown]
+    )
+    
+    threshold_slider.change(
+        fn=predict_mri,
+        inputs=[input_image, threshold_slider],
+        outputs=[class_labels, result_markdown]
+    )
+
+if __name__ == '__main__':
+    # When executed as `python app.py`, boots Gradio GUI with inline notebook display and public share link
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=7860,
+        share=True,
+        inline=True
+    )
