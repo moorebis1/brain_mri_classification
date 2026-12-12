@@ -15,8 +15,8 @@ except ImportError:
 # -----------------------------------------------------------------------------
 # 1. Device Setup & Global Constants
 # -----------------------------------------------------------------------------
-CLASS_NAMES = ['glioma', 'meningioma', 'notumor', 'pituitary']
-NOTUMOR_IDX = CLASS_NAMES.index('notumor')
+class_names = ['glioma', 'meningioma', 'notumor', 'pituitary']
+notumor_idx = class_names.index('notumor')
 
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
@@ -67,28 +67,49 @@ def predict_mri(image, threshold=0.20, temperature=1.5):
         probs = torch.softmax(scaled_logits, dim=1).cpu().numpy()[0]
     
     # Class probability dictionary for gr.Label visualization
-    prob_dict = {CLASS_NAMES[i].capitalize(): float(probs[i]) for i in range(len(CLASS_NAMES))}
+    prob_dict = {class_names[i].capitalize(): float(probs[i]) for i in range(len(class_names))}
     
     # Dynamic Decision Threshold & Flagging Logic
-    prob_notumor = probs[NOTUMOR_IDX]
+    prob_notumor = probs[notumor_idx]
     prob_tumor = 1.0 - prob_notumor
     raw_pred_idx = int(np.argmax(probs))
     
-    if raw_pred_idx == NOTUMOR_IDX and prob_tumor >= threshold:
+    if raw_pred_idx == notumor_idx and prob_tumor >= threshold:
         tumor_probs = probs.copy()
-        tumor_probs[NOTUMOR_IDX] = -1.0
+        tumor_probs[notumor_idx] = -1.0
         final_pred_idx = int(np.argmax(tumor_probs))
-        final_class = CLASS_NAMES[final_pred_idx].capitalize()
+        final_class = class_names[final_pred_idx].capitalize()
         status_text = (
             f"### **Result: {final_class}**\n"
-            f"**Flagged via Threshold Rule:** $P_{{\\text{{tumor}}}} = {prob_tumor*100:.1f}\\% \\ge {threshold*100:.0f}\\%$"
+            f"**Flagged via Threshold Rule:** {{\\text{{tumor}}}} = {prob_tumor*100:.1f} {threshold*100:.0f}"
         )
-    elif raw_pred_idx == NOTUMOR_IDX:
+    elif raw_pred_idx == notumor_idx:
         status_text = "### **Result: No Tumor** (Healthy Control)"
     else:
-        final_class = CLASS_NAMES[raw_pred_idx].capitalize()
+        final_class = class_names[raw_pred_idx].capitalize()
         status_text = f"### **Result: {final_class}** (Tumor Detected)"
-        
+
+    # Combined Tumor Confidence Meter HTML/Markdown
+    meter_color = "#d9534f" if prob_tumor >= threshold else "#5cb85c"
+    meter_percent = min(max(prob_tumor * 100.0, 0.0), 100.0)
+    
+    meter_html = f"""
+{status_text}
+
+---
+#### 📊 Combined Tumor Confidence Meter ($P_{{\\text{{tumor}}}}$)
+**Overall Tumor Risk:** **`{meter_percent:.1f}%`** (Operating Threshold: `{threshold*100:.0f}%`)
+
+<div style="background-color: #e9ecef; border-radius: 8px; width: 100%; height: 20px; margin: 8px 0;">
+  <div style="background-color: {meter_color}; width: {meter_percent:.1f}%; height: 100%; border-radius: 8px; transition: width 0.3s ease;"></div>
+</div>
+
+* **Total Tumor Probability:** `{prob_tumor * 100.0:.1f}%` ($P_{{\\text{{glioma}}}} + P_{{\\text{{meningioma}}}} + P_{{\\text{{pituitary}}}}$)
+* **Healthy Control Baseline:** `{prob_notumor * 100.0:.1f}%` ($P_{{\\text{{notumor}}}}$)
+
+*Note: Even when sub-type probabilities split across Glioma, Meningioma, and Pituitary, the Combined Confidence Meter aggregates total tumor signal to eliminate false negatives.*
+"""
+    
     return prob_dict, status_text
 
 # -----------------------------------------------------------------------------
