@@ -81,7 +81,7 @@ def predict_mri(image, threshold=0.20, temperature=1.5):
         final_class = class_names[final_pred_idx].capitalize()
         status_text = (
             f"### **Result: {final_class}**\n"
-            f"**Flagged via Threshold Rule:** {{\\text{{tumor}}}} = {prob_tumor*100:.1f} {threshold*100:.0f}"
+            f"**Flagged via Threshold Rule:** P(Tumor) = {prob_tumor*100:.1f}% >= Threshold = {threshold*100:.0f}%"
         )
     elif raw_pred_idx == notumor_idx:
         status_text = "### **Result: No Tumor** (Healthy Control)"
@@ -90,27 +90,57 @@ def predict_mri(image, threshold=0.20, temperature=1.5):
         status_text = f"### **Result: {final_class}** (Tumor Detected)"
 
     # Combined Tumor Confidence Meter HTML/Markdown
+
+    # Combined Tumor Confidence Meter HTML/Markdown
+
     meter_color = "#d9534f" if prob_tumor >= threshold else "#5cb85c"
     meter_percent = min(max(prob_tumor * 100.0, 0.0), 100.0)
-    
+
     meter_html = f"""
 {status_text}
 
 ---
-#### 📊 Combined Tumor Confidence Meter ($P_{{\\text{{tumor}}}}$)
-**Overall Tumor Risk:** **`{meter_percent:.1f}%`** (Operating Threshold: `{threshold*100:.0f}%`)
 
-<div style="background-color: #e9ecef; border-radius: 8px; width: 100%; height: 20px; margin: 8px 0;">
-  <div style="background-color: {meter_color}; width: {meter_percent:.1f}%; height: 100%; border-radius: 8px; transition: width 0.3s ease;"></div>
+### Combined Tumor Confidence Meter
+
+**Overall Tumor Probability: {meter_percent:.1f}%**
+
+**Operating Threshold: {threshold * 100:.0f}%**
+
+<div style="
+    background-color: #e9ecef;
+    border-radius: 8px;
+    width: 100%;
+    height: 22px;
+    margin: 10px 0 15px 0;
+    overflow: hidden;
+">
+    <div style="
+        background-color: {meter_color};
+        width: {meter_percent:.1f}%;
+        height: 100%;
+        border-radius: 8px;
+    "></div>
 </div>
 
-* **Total Tumor Probability:** `{prob_tumor * 100.0:.1f}%` ($P_{{\\text{{glioma}}}} + P_{{\\text{{meningioma}}}} + P_{{\\text{{pituitary}}}}$)
-* **Healthy Control Baseline:** `{prob_notumor * 100.0:.1f}%` ($P_{{\\text{{notumor}}}}$)
+| Measurement | Probability |
+|---|---:|
+| **Total Tumor Probability** | **{prob_tumor * 100:.1f}%** |
+| Glioma | {probs[class_names.index('glioma')] * 100:.1f}% |
+| Meningioma | {probs[class_names.index('meningioma')] * 100:.1f}% |
+| Pituitary | {probs[class_names.index('pituitary')] * 100:.1f}% |
+| **Healthy Control Probability** | **{prob_notumor * 100:.1f}%** |
 
-*Note: Even when sub-type probabilities split across Glioma, Meningioma, and Pituitary, the Combined Confidence Meter aggregates total tumor signal to eliminate false negatives.*
+---
+
+**Threshold Evaluation:** {"TUMOR FLAGGED — Aggregate tumor probability exceeds the operating threshold." if prob_tumor >= threshold else "BELOW THRESHOLD — Aggregate tumor probability is below the operating threshold."}
+
+*The combined tumor probability is calculated as the sum of the Glioma, Meningioma, and Pituitary probabilities. The threshold is an experimental decision parameter and does not establish a clinical diagnosis.*
+
 """
-    
-    return prob_dict, status_text
+
+    return prob_dict, meter_html
+
 
 # -----------------------------------------------------------------------------
 # 5. Gradio User Interface Layout
