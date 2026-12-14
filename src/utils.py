@@ -1,13 +1,21 @@
 # Utilizes the final convolution layer of ResNet18 to generate visual heatmaps showing what areas led to diagnosis.
 
 import os
+import glob
 import torch
 import cv2
 import torch.nn as nn
 import numpy as np
+from PIL import Image
+from torchvision import transforms
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.metrics import classification_report, confusion_matrix
+
+try:
+    from src.model import BrainMRIResNet18
+except ImportError:
+    from model import BrainMRIResNet18
 
 class GradCAM:
 
@@ -104,3 +112,92 @@ def plot_confusion_matrix(y_true, y_pred, class_names, save_path="figures/confus
     plt.savefig(save_path, dpi=300)
     plt.close()
     print(f"[Saved] Confusion matrix saved to: {save_path}")
+
+def gradcam_output(
+        model,
+        target_layer,
+        save_path,
+        class_names=["glioma", "meningioma", "notumor", "pituitary"],
+):
+    device = next(model.parameters()).device
+    grad_cam = GradCAM(model, target_layer)
+
+    raw_img = Image.open(image_path).convert("RGB")
+    transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(
+            mean=[0.485, 0.456, 0.406],
+            std=[0.229, 0.224, 0.225]
+        ),
+    ])
+    input_tensor = transform(raw_img).unsqueeze(0).to(device)
+
+    heatmap_resized, pred_idx, conf = grad_cam.generate_heatmap(input_tensor)
+    pred_class = class_names[pred_idx].capitalize()
+
+    raw_img_resized = np.array(raw_img.resize((224,224)))
+    heatmap_color = cv2.applyColorMap(
+        np.uint8(255*heatmap_resized), cv2.COLORMAP_JET
+    )
+    heatmap_color = cv2.cvtColor(heatmap_color, cv2.COLOR_BGR2RGB)
+
+    overlay = np.uint8(
+        np.clip(0.4*heatmap_color + 0.6*raw_img_resized, 0, 255)
+    )
+
+    fig, axes = plt.subplots(1, 3, figsize=(12,4))
+    axes[0].imshow(raw_img_resized)
+    axes[0].set_title("Original T1-CE MRI", fontsize=11, fontweight="bold")
+    axes[0].axis("off")
+
+    axes[1].imshow(heatmap_resized, cmap="jet")
+    axes[1].set_title("Grad-CAM Activation", fontsize=11, fontweight="bold")
+    axes[1].axis("off")
+
+    axes[2].imshow(overlay)
+    axes[2].set_title(
+        f"Pred: {pred_class} ({conf*100:.f}%)",
+        fontsize=11,
+        fontweight="bold",
+        color="darkred",
+    )
+    axes[2].axis("off")
+
+    plt.tight_layout()
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    plt.savefig(save_path, dpi=200, bbox_inches="tight")
+    plt.close()
+    print(f"[Grad-CAM] Saved figure to: {save_path}")
+
+
+    if __name__ == "__main__":
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        model_path = "models/best_model.pth"
+
+        if os.path.exists(model_path):
+            model = BrainMRIResNet18(num_classes=4).to(device)
+            model.load_state_dict(torch.load(model_path, map_location=device))
+            target_layer = model.model.layer4[-1]
+
+            glioma_imgs = glob.glob("./data/processes/test/glioma/*.*")
+            meningioma_imgs = glob.glob("./data/processed/test/meningioma/*.*")
+
+            if glioma_imgs:
+                image_path = glioma_imgs[0]
+                gradcam_output(
+                    model,
+                    target_layer,
+                    glioma_imgs[0],
+                    "figures/gradcam_glioma.png",
+                )
+            if meningioma_imgs:
+                image_path = meningioma_imgs[0]
+                gradcam_output(
+                    model,
+                    target_layer,
+                    meningioma_imgs[0],
+                    "figures/gradcam_meningioma.png",
+                )
+            else:
+                print(f"Error: Could not find model checkpoint at {model_path}")
