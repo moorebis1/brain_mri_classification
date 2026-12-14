@@ -2,6 +2,7 @@
 
 import os
 import torch
+import cv2
 import torch.nn as nn
 import numpy as np
 import matplotlib.pyplot as plt
@@ -23,7 +24,7 @@ class GradCAM:
         self.activations = output.detach()
 
     def _save_gradients(self, module, grad_input, grad_output):
-        self.gradients = grad_output.detach()
+        self.gradients = grad_output[0].detach()
 
     def generate_heatmap(self, input_image, target_class=None):
         self.model.eval()
@@ -39,7 +40,7 @@ class GradCAM:
         score.backward()
         
         # Global average pool the gradients over height & width (dims 0, 2, 3)
-        pooled_gradients = torch.mean(self.gradients, dim=[0, 2, 3])
+        pooled_gradients = torch.sum(self.gradients, dim=[0, 2, 3])
         
         # Weight feature map activations by calculated gradient weights
         activations = self.activations[0]
@@ -47,14 +48,16 @@ class GradCAM:
             activations[i] *= pooled_gradients[i]
             
         # Channel-wise mean to collapse into 2D spatial heatmap
-        heatmap = torch.mean(activations, dim=0).cpu().numpy()
+        heatmap = torch.sum(activations, dim=0).cpu().numpy()
         
         # ReLU activation (only keep positive visual features) + normalize
         heatmap = np.maximum(heatmap, 0)
         if np.max(heatmap) > 0:
             heatmap /= np.max(heatmap)
-            
-        return heatmap
+
+        heatmap_resize = cv2.resize(heatmap, (224,224))
+        
+        return heatmap_resize, target_class, torch.softmax(output, dim=1)[0, target_class].item()
 
 def plot_training_curves(train_losses, val_losses, train_accs, val_accs, save_path="figures/accuracy_loss_curves.png"):
 
